@@ -6,7 +6,11 @@ import { LandingPage } from './pages/LandingPage';
 import { OverviewDashboard } from './pages/OverviewDashboard';
 import { LiveSolarObservatory } from './pages/LiveSolarObservatory';
 import { AIForecastCenter } from './pages/AIForecastCenter';
+import { SpaceImpactDigitalTwin } from './pages/SpaceImpactDigitalTwin';
+import { GlobalImpactMap } from './pages/GlobalImpactMap';
+import { SectorRiskEngine } from './pages/SectorRiskEngine';
 import { SolarEventIntelligence } from './pages/SolarEventIntelligence';
+import { PredictionAuditCenter } from './pages/PredictionAuditCenter';
 import { HistoricalAnalytics } from './pages/HistoricalAnalytics';
 import { ModelPerformanceLab } from './pages/ModelPerformanceLab';
 import { AlertIntelligence } from './pages/AlertIntelligence';
@@ -167,12 +171,20 @@ export const App: React.FC = () => {
             />
           )}
 
+          {currentPage === 'digital-twin' && <SpaceImpactDigitalTwin />}
+
+          {currentPage === 'impact-map' && <GlobalImpactMap />}
+
+          {currentPage === 'sectors' && <SectorRiskEngine />}
+
           {currentPage === 'events' && (
             <SolarEventIntelligence
               events={recentEvents}
               onRefresh={loadAllData}
             />
           )}
+
+          {currentPage === 'audit' && <PredictionAuditCenter />}
 
           {currentPage === 'analytics' && <HistoricalAnalytics />}
 

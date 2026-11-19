@@ -1,13 +1,17 @@
 """
 SOLAR SENTINEL AI - FastAPI Machine Learning & Space Weather Backend
 STARFORGE Software Track SW-2: Solar Flare Probability Forecaster
+Operational Space Weather Intelligence & Multi-Sector Impact Platform
 """
 
+import os
 import logging
 from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
-from fastapi import FastAPI, HTTPException, Query, BackgroundTasks
+from fastapi import FastAPI, HTTPException, Query, BackgroundTasks, Body
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from backend.app.config import settings
@@ -19,7 +23,14 @@ from backend.app.models.schemas import (
     SolarAlert,
     DataObservatoryHealth,
     AssistantQuery,
-    AssistantResponse
+    AssistantResponse,
+    SolarWindTelemetry,
+    GeomagneticStatus,
+    RollingActivityMetrics,
+    SectorImpactRisk,
+    DigitalTwinScenario,
+    GlobalMapGeoData,
+    PredictionAuditRecord
 )
 from backend.app.services.noaa_service import noaa_service
 from backend.app.services.nasa_service import nasa_service
@@ -27,6 +38,7 @@ from backend.app.services.ml_service import ml_service
 from backend.app.services.alert_service import alert_service
 from backend.app.services.assistant_service import assistant_service
 from backend.app.services.supabase_service import supabase_service
+from backend.app.services.impact_service import impact_service
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("solar_sentinel.api")
@@ -34,7 +46,7 @@ logger = logging.getLogger("solar_sentinel.api")
 app = FastAPI(
     title="SOLAR SENTINEL AI API",
     description="Operational Space Weather Intelligence & Solar Flare Probability Forecaster",
-    version="1.0.0"
+    version="2.0.0"
 )
 
 # Enable CORS for frontend integration
@@ -45,6 +57,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+DIST_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "dist"))
 
 @app.get("/")
 def root():
@@ -63,6 +77,7 @@ def root():
 def api_root():
     return {
         "system": "SOLAR SENTINEL AI API",
+        "version": "2.0.0",
         "status": "operational",
         "docs": "/docs"
     }
@@ -77,10 +92,16 @@ def get_health():
     noaa_health = noaa_service.get_health_status()
     nasa_health = nasa_service.get_health_status()
     db_health = supabase_service.get_health_status()
+    sw = noaa_service.get_solar_wind_telemetry()
     
     return {
         "status": "healthy" if ml_service.is_loaded else "degraded",
         "noaa_goes_api": noaa_health,
+        "noaa_solar_wind_api": {
+            "status": "healthy" if sw else "degraded",
+            "speed_km_s": sw.get("speed_km_s"),
+            "source": sw.get("source")
+        },
         "nasa_donki_api": nasa_health,
         "ml_model_service": {
             "status": "operational" if ml_service.is_loaded else "unavailable",
@@ -91,7 +112,8 @@ def get_health():
         "database": db_health,
         "last_sync_timestamp": datetime.now(timezone.utc),
         "total_cached_observations": len(latest_obs),
-        "total_recorded_events": nasa_health["recorded_events"]
+        "total_recorded_events": nasa_health["recorded_events"],
+        "system_latency_ms": round(noaa_health.get("latency_ms", 45.0), 1)
     }
 
 @app.get("/observations/latest")
@@ -117,6 +139,31 @@ def get_observation_history(
         obs = [o for o in obs if o.get("satellite") == satellite]
     return obs
 
+@app.get("/solar/activity", response_model=RollingActivityMetrics)
+@app.get("/api/solar/activity", response_model=RollingActivityMetrics)
+def get_solar_activity_metrics():
+    """
+    Solar Activity Intelligence Engine:
+    Calculates rolling 1h, 6h, 24h activity, peak flux, rate of change, volatility, and anomaly flags.
+    """
+    return noaa_service.get_rolling_activity_metrics()
+
+@app.get("/space-weather/solar-wind", response_model=SolarWindTelemetry)
+@app.get("/api/space-weather/solar-wind", response_model=SolarWindTelemetry)
+def get_solar_wind():
+    """
+    Returns real-time DSCOVR/ACE solar wind plasma telemetry (speed, proton density, IMF Bz).
+    """
+    return noaa_service.get_solar_wind_telemetry()
+
+@app.get("/space-weather/geomagnetic", response_model=GeomagneticStatus)
+@app.get("/api/space-weather/geomagnetic", response_model=GeomagneticStatus)
+def get_geomagnetic_status():
+    """
+    Returns real-time Planetary K-index (Kp) and NOAA G-scale.
+    """
+    return noaa_service.get_geomagnetic_status()
+
 @app.get("/events/recent")
 @app.get("/api/events/recent")
 def get_recent_flare_events(
@@ -133,6 +180,22 @@ def get_recent_flare_events(
         events = [e for e in events if e.get("flare_class", "").startswith(min_class)]
     return events
 
+@app.get("/events/all")
+@app.get("/api/events/all")
+def get_all_space_weather_events():
+    """
+    Returns comprehensive space-weather event catalog: Flares, CMEs, and Geomagnetic Storms.
+    """
+    flares = nasa_service.fetch_solar_flares()
+    cmes = nasa_service.fetch_cmes()
+    gsts = nasa_service.fetch_geomagnetic_storms()
+    return {
+        "flares": flares,
+        "cmes": cmes,
+        "geomagnetic_storms": gsts,
+        "total_events": len(flares) + len(cmes) + len(gsts)
+    }
+
 @app.get("/forecast/current", response_model=ForecastPrediction)
 @app.get("/api/forecast/current", response_model=ForecastPrediction)
 def get_current_forecast():
@@ -147,7 +210,8 @@ def get_current_forecast():
     )
     # Check for alerts
     latest_obs = noaa_service.get_latest_observation()
-    alert_service.evaluate_and_generate_alerts(latest_obs, forecast)
+    geo = noaa_service.get_geomagnetic_status()
+    alert_service.evaluate_and_generate_alerts(latest_obs, forecast, geomagnetic=geo)
     supabase_service.save_prediction(forecast)
     return forecast
 
@@ -163,9 +227,88 @@ def run_forecast_on_demand():
 @app.get("/api/forecast/history")
 def get_forecast_history():
     """
-    Returns forecast issuance history for trend and verification analysis.
+    Returns forecast issuance history for trend analysis.
     """
     return ml_service.get_forecast_history()
+
+@app.get("/forecast/audit", response_model=List[PredictionAuditRecord])
+@app.get("/api/forecast/audit", response_model=List[PredictionAuditRecord])
+def get_prediction_audit_trail():
+    """
+    Returns prediction audit log comparing prior forecasts with verified actual outcomes and Brier loss.
+    """
+    return ml_service.get_prediction_audit_trail()
+
+@app.get("/impact/assessment", response_model=List[SectorImpactRisk])
+@app.get("/api/impact/assessment", response_model=List[SectorImpactRisk])
+def get_sector_impact_assessment():
+    """
+    Impact Risk Engine: Evaluates operational risks across 5 critical modern infrastructure sectors.
+    """
+    latest_obs = noaa_service.get_latest_observation()
+    forecast = get_current_forecast()
+    sw = noaa_service.get_solar_wind_telemetry()
+    geo = noaa_service.get_geomagnetic_status()
+    
+    return impact_service.evaluate_live_sector_risks(
+        latest_observation=latest_obs,
+        latest_forecast=forecast,
+        solar_wind=sw,
+        geomagnetic=geo
+    )
+
+@app.get("/impact/scenarios", response_model=List[DigitalTwinScenario])
+@app.get("/api/impact/scenarios", response_model=List[DigitalTwinScenario])
+def get_digital_twin_scenarios():
+    """
+    Space Impact Digital Twin: Returns pre-calibrated scenario definitions (M-flare, X-flare, CME impact).
+    """
+    return impact_service.get_digital_twin_scenarios()
+
+class CustomSimulationRequest(BaseModel):
+    flare_class: str = "M5.0"
+    kp_index: float = 4.0
+    solar_wind_speed: float = 500.0
+    imf_bz: float = -5.0
+
+@app.post("/impact/simulate")
+@app.post("/api/impact/simulate")
+def run_custom_impact_simulation(req: CustomSimulationRequest):
+    """
+    Space Impact Digital Twin Simulator: Runs interactive simulation for user-defined parameters.
+    """
+    return impact_service.simulate_custom_scenario(
+        flare_class=req.flare_class,
+        kp_index=req.kp_index,
+        solar_wind_speed=req.solar_wind_speed,
+        imf_bz=req.imf_bz
+    )
+
+@app.get("/impact/map-layers", response_model=GlobalMapGeoData)
+@app.get("/api/impact/map-layers", response_model=GlobalMapGeoData)
+def get_global_map_layers(
+    is_simulation: bool = Query(False),
+    sim_flare_class: Optional[str] = Query(None),
+    sim_kp: Optional[float] = Query(None)
+):
+    """
+    Global Impact Intelligence Map Data:
+    Computes real subsolar latitude/longitude, sunlit D-RAP absorption zone, auroral oval, and hotspots.
+    """
+    latest_obs = noaa_service.get_latest_observation()
+    geo = noaa_service.get_geomagnetic_status()
+    
+    is_sim = is_simulation if isinstance(is_simulation, bool) else False
+    flare_cl = sim_flare_class if isinstance(sim_flare_class, str) else None
+    kp_val = sim_kp if isinstance(sim_kp, (int, float)) else None
+    
+    return impact_service.get_global_map_geo_data(
+        latest_observation=latest_obs,
+        geomagnetic=geo,
+        is_simulation=is_sim,
+        sim_flare_class=flare_cl,
+        sim_kp=kp_val
+    )
 
 @app.get("/analytics/metrics", response_model=ModelMetrics)
 @app.get("/api/analytics/metrics", response_model=ModelMetrics)
@@ -182,9 +325,6 @@ def get_model_metrics():
 @app.get("/analytics/calibration")
 @app.get("/api/analytics/calibration")
 def get_calibration_curve():
-    """
-    Returns calibration curve data points (predicted probability vs observed event frequency).
-    """
     metrics = ml_service.get_evaluation_metrics()
     return {
         "calibration_curve": metrics.get("calibration_curve", []),
@@ -196,9 +336,6 @@ def get_calibration_curve():
 @app.get("/analytics/feature-importance")
 @app.get("/api/analytics/feature-importance")
 def get_feature_importance():
-    """
-    Returns ranked feature importances and domain descriptions.
-    """
     metrics = ml_service.get_evaluation_metrics()
     importances = metrics.get("feature_importances", {})
     feature_meta = {
@@ -229,17 +366,11 @@ def get_feature_importance():
 @app.get("/alerts")
 @app.get("/api/alerts")
 def get_alerts():
-    """
-    Returns current active and historical space weather alerts.
-    """
     return alert_service.get_alerts()
 
 @app.post("/alerts/{alert_id}/acknowledge")
 @app.post("/api/alerts/{alert_id}/acknowledge")
 def acknowledge_alert(alert_id: int):
-    """
-    Marks an alert as acknowledged by the operator.
-    """
     success = alert_service.acknowledge_alert(alert_id)
     if not success:
         raise HTTPException(status_code=404, detail="Alert not found")
@@ -248,9 +379,6 @@ def acknowledge_alert(alert_id: int):
 @app.post("/data/sync")
 @app.post("/api/data/sync")
 def trigger_data_sync(background_tasks: BackgroundTasks):
-    """
-    Forces immediate re-synchronization with NOAA and NASA external endpoints.
-    """
     def do_sync():
         obs = noaa_service.fetch_live_xrays()
         events = nasa_service.fetch_solar_flares()
@@ -266,10 +394,6 @@ def trigger_data_sync(background_tasks: BackgroundTasks):
 @app.post("/assistant/chat", response_model=AssistantResponse)
 @app.post("/api/assistant/chat", response_model=AssistantResponse)
 def query_assistant(payload: AssistantQuery):
-    """
-    Gemini-powered Space Weather Science Assistant.
-    Provides explainable domain rationale grounded in real telemetry without hallucinating probabilities.
-    """
     obs = noaa_service.get_latest_observation()
     forecast = get_current_forecast()
     metrics = ml_service.get_evaluation_metrics()
@@ -281,12 +405,7 @@ def query_assistant(payload: AssistantQuery):
         metrics=metrics
     )
 
-# Mount frontend production build if available
-import os
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
-
-DIST_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "dist"))
+# Static file serving
 if os.path.exists(DIST_DIR):
     assets_dir = os.path.join(DIST_DIR, "assets")
     if os.path.exists(assets_dir):

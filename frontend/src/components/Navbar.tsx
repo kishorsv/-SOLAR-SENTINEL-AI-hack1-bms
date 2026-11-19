@@ -50,11 +50,14 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const navLinks = [
     { id: 'landing', label: 'Overview' },
-    { id: 'overview', label: 'Dashboard' },
+    { id: 'overview', label: 'Command' },
     { id: 'observatory', label: 'Observatory' },
     { id: 'forecast', label: 'AI Forecast' },
+    { id: 'digital-twin', label: 'Digital Twin' },
+    { id: 'impact-map', label: 'Global Map' },
+    { id: 'sectors', label: 'Sector Risks' },
     { id: 'events', label: 'Events' },
-    { id: 'analytics', label: 'Analytics' },
+    { id: 'audit', label: 'Audit Lab' },
     { id: 'performance', label: 'Model Lab' },
     { id: 'alerts', label: 'Alerts' },
     { id: 'data', label: 'Data Health' },

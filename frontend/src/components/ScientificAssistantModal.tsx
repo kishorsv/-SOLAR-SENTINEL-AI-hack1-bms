@@ -58,10 +58,11 @@ export const ScientificAssistantModal: React.FC<ScientificAssistantModalProps> =
     setLoading(true);
 
     try {
-      const response = await askAssistant(query);
+      const res = await askAssistant(query);
+      const replyText = typeof res === 'string' ? res : res.response;
       const assistantMsg: Message = {
         sender: 'assistant',
-        text: response,
+        text: replyText,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages((prev) => [...prev, assistantMsg]);

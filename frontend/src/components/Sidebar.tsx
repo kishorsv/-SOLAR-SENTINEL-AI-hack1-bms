@@ -13,6 +13,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Sun,
+  Cpu,
+  Globe,
+  ShieldAlert,
+  FileCheck
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -33,7 +37,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'overview', label: 'Mission Control', icon: LayoutDashboard, tag: 'Live' },
     { id: 'observatory', label: 'Solar Observatory', icon: Telescope, tag: 'GOES' },
     { id: 'forecast', label: 'AI Forecast Center', icon: BrainCircuit, tag: '24h ML' },
-    { id: 'events', label: 'Flare Intelligence', icon: Flame, tag: 'DONKI' },
+    { id: 'digital-twin', label: 'Impact Digital Twin', icon: Cpu, tag: 'Sim' },
+    { id: 'impact-map', label: 'Global Impact Map', icon: Globe, tag: 'Geo' },
+    { id: 'sectors', label: 'Sector Risk Engine', icon: ShieldAlert, tag: 'Impact' },
+    { id: 'events', label: 'Event Intelligence', icon: Flame, tag: 'DONKI' },
+    { id: 'audit', label: 'Prediction Audit', icon: FileCheck, tag: 'Verify' },
     { id: 'analytics', label: 'Historical Analytics', icon: LineChart, tag: 'Cycles' },
     { id: 'performance', label: 'Model Performance', icon: Award, tag: 'STARFORGE' },
     { id: 'alerts', label: 'Alert Intelligence', icon: Bell, tag: 'Risk' },
@@ -45,7 +53,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside
       className={`h-[calc(100vh-61px)] sticky top-[61px] flex flex-col justify-between bg-[#070B16] border-r border-[rgba(148,163,184,0.16)] transition-all duration-300 z-30 ${
-        collapsed ? 'w-16' : 'w-60'
+        collapsed ? 'w-16' : 'w-64'
       }`}
     >
       <div className="p-3 space-y-1 overflow-y-auto">
@@ -65,10 +73,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#FF8A32]' : 'text-[#94A3B8]'}`} />
               {!collapsed && (
                 <div className="flex items-center justify-between w-full">
-                  <span>{item.label}</span>
+                  <span className="truncate">{item.label}</span>
                   {item.tag && (
                     <span
-                      className={`text-[9px] font-mono px-1.5 py-0.5 rounded ${
+                      className={`text-[9px] font-mono px-1.5 py-0.5 rounded shrink-0 ${
                         isActive
                           ? 'bg-[#FF8A32]/15 text-[#FF8A32] border border-[#FF8A32]/25'
                           : 'bg-[#0B1224] text-[#64748B] border border-[rgba(148,163,184,0.1)]'
@@ -102,7 +110,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         <button
           onClick={onToggleCollapse}
-          className="w-full flex items-center justify-center p-2 rounded-xl bg-[#0B1224] hover:bg-[#111B30] text-[#94A3B8] hover:text-[#F8FAFC] border border-[rgba(148,163,184,0.12)] transition-all text-xs"
+          className="w-full flex items-center justify-center p-2 rounded-xl bg-[#0B1224] text-[#94A3B8] hover:text-[#F8FAFC] border border-[rgba(148,163,184,0.12)] transition-all"
         >
           {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
         </button>

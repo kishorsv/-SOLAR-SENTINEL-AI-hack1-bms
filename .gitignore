@@ -32,6 +32,8 @@ Thumbs.db
 # IDE configs
 .vscode/
 .idea/
+.agents/
+skills-lock.json
 
 # Logs
 *.log
