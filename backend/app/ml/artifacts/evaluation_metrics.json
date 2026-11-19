@@ -1,0 +1,84 @@
+{
+  "model_name": "RandomForest-Calibrated",
+  "model_version": "1.0.0",
+  "evaluation_date": "2026-11-19T19:11:27.401811",
+  "brier_score": 0.0069,
+  "tss": 0.7129,
+  "precision_score": 0.3077,
+  "recall_score": 0.7273,
+  "f1_score": 0.4324,
+  "calibration_error": 0.0242,
+  "baseline_brier": 0.0075,
+  "baseline_tss": 0.0,
+  "improvement_brier_pct": 8.86,
+  "test_samples": 1260,
+  "train_samples": 5880,
+  "val_samples": 1260,
+  "test_period": "2026-04-05T00:00:00 to 2026-10-31T20:00:00",
+  "operational_threshold": 0.05,
+  "confusion_matrix": {
+    "true_negatives": 1231,
+    "false_positives": 18,
+    "false_negatives": 3,
+    "true_positives": 8
+  },
+  "calibration_curve": [
+    {
+      "predicted_prob": 0.02246426942869539,
+      "observed_frequency": 0.0024291497975708503
+    },
+    {
+      "predicted_prob": 0.1380932154223163,
+      "observed_frequency": 0.0
+    },
+    {
+      "predicted_prob": 0.20100512210323154,
+      "observed_frequency": 0.0
+    },
+    {
+      "predicted_prob": 0.31160961399336706,
+      "observed_frequency": 0.0
+    },
+    {
+      "predicted_prob": 0.44300783553554507,
+      "observed_frequency": 0.0
+    },
+    {
+      "predicted_prob": 0.5683571921091495,
+      "observed_frequency": 0.6666666666666666
+    },
+    {
+      "predicted_prob": 0.647719298245614,
+      "observed_frequency": 0.5
+    },
+    {
+      "predicted_prob": 0.7058823529411765,
+      "observed_frequency": 0.0
+    },
+    {
+      "predicted_prob": 0.8823529411764706,
+      "observed_frequency": 0.0
+    },
+    {
+      "predicted_prob": 0.999,
+      "observed_frequency": 1.0
+    }
+  ],
+  "roc_auc": 0.8268,
+  "pr_auc": 0.4337,
+  "feature_importances": {
+    "xrsa_xrsb_ratio": 0.3454,
+    "max_flux_24h": 0.2421,
+    "time_since_m_flare": 0.1173,
+    "max_flux_6h": 0.0905,
+    "flare_count_24h": 0.0554,
+    "mean_flux_24h": 0.038,
+    "current_flux_b": 0.0267,
+    "flux_volatility": 0.0215,
+    "max_flux_1h": 0.0203,
+    "flux_growth_rate": 0.018,
+    "flux_trend_slope": 0.017,
+    "current_flux_a": 0.0067,
+    "std_flux_24h": 0.0012
+  }
+}
