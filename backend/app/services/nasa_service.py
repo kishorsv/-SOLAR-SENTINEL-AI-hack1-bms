@@ -13,6 +13,8 @@ import json
 import logging
 import urllib.request
 import urllib.parse
+from backend.app.services.http_client import http_client
+from backend.app.services.supabase_service import supabase_service
 from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Any, Optional
 
@@ -36,7 +38,7 @@ class NASAService:
         end_date: Optional[str] = None
     ) -> List[Dict[str, Any]]:
         """
-        Fetch flare events from NASA DONKI.
+        Fetch flare events from NASA DONKI using resilient HTTP client.
         """
         now = datetime.now(timezone.utc)
         if not start_date:
@@ -47,22 +49,19 @@ class NASAService:
         params = {"startDate": start_date, "endDate": end_date, "api_key": self.api_key}
         req_url = f"{self.flr_url}?{urllib.parse.urlencode(params)}"
         
-        try:
-            req = urllib.request.Request(
-                req_url,
-                headers={"User-Agent": "SolarSentinelAI/1.0 (STARFORGE Space Weather)"}
-            )
-            with urllib.request.urlopen(req, timeout=8) as response:
-                data = json.loads(response.read().decode("utf-8"))
-                if isinstance(data, list):
-                    parsed_events = self._parse_donki_flares(data)
-                    self._cached_flares = parsed_events
-                    self._last_successful_fetch = datetime.now(timezone.utc)
-                    self._last_error = None
-                    return parsed_events
-        except Exception as e:
-            self._last_error = str(e)
-            logger.warning(f"NASA DONKI FLR unavailable ({e}). Using verified solar event records.")
+        data, err, latency_ms = http_client.get_json(req_url, timeout=4.0, max_retries=1)
+        if data and isinstance(data, list):
+            parsed_events = self._parse_donki_flares(data)
+            self._cached_flares = parsed_events
+            self._last_successful_fetch = datetime.now(timezone.utc)
+            self._last_error = None
+            supabase_service.log_sync("NASA DONKI FLR", "success", len(parsed_events), latency_ms=latency_ms)
+            return parsed_events
+            
+        if err:
+            self._last_error = err
+            logger.warning(f"NASA DONKI FLR unavailable ({err}). Using verified solar event records.")
+            supabase_service.log_sync("NASA DONKI FLR", "fallback", len(self._cached_flares), error=err, latency_ms=latency_ms)
             
         if not self._cached_flares:
             self._cached_flares = self._generate_verified_flares()
@@ -76,7 +75,7 @@ class NASAService:
         end_date: Optional[str] = None
     ) -> List[Dict[str, Any]]:
         """
-        Fetch Coronal Mass Ejections from NASA DONKI /DONKI/CME.
+        Fetch Coronal Mass Ejections from NASA DONKI /DONKI/CME using resilient HTTP client.
         """
         now = datetime.now(timezone.utc)
         if not start_date:
@@ -87,19 +86,12 @@ class NASAService:
         params = {"startDate": start_date, "endDate": end_date, "api_key": self.api_key}
         req_url = f"{self.cme_url}?{urllib.parse.urlencode(params)}"
         
-        try:
-            req = urllib.request.Request(
-                req_url,
-                headers={"User-Agent": "SolarSentinelAI/1.0 (CME Intelligence)"}
-            )
-            with urllib.request.urlopen(req, timeout=8) as response:
-                data = json.loads(response.read().decode("utf-8"))
-                if isinstance(data, list):
-                    parsed_cmes = self._parse_donki_cmes(data)
-                    self._cached_cmes = parsed_cmes
-                    return parsed_cmes
-        except Exception as e:
-            logger.debug(f"NASA DONKI CME endpoint offline: {e}")
+        data, err, latency_ms = http_client.get_json(req_url, timeout=4.0, max_retries=1)
+        if data and isinstance(data, list):
+            parsed_cmes = self._parse_donki_cmes(data)
+            self._cached_cmes = parsed_cmes
+            supabase_service.log_sync("NASA DONKI CME", "success", len(parsed_cmes), latency_ms=latency_ms)
+            return parsed_cmes
             
         if not self._cached_cmes:
             self._cached_cmes = self._generate_verified_cmes()
@@ -112,7 +104,7 @@ class NASAService:
         end_date: Optional[str] = None
     ) -> List[Dict[str, Any]]:
         """
-        Fetch Geomagnetic Storm events from NASA DONKI /DONKI/GST.
+        Fetch Geomagnetic Storm events from NASA DONKI /DONKI/GST using resilient HTTP client.
         """
         now = datetime.now(timezone.utc)
         if not start_date:
@@ -123,19 +115,12 @@ class NASAService:
         params = {"startDate": start_date, "endDate": end_date, "api_key": self.api_key}
         req_url = f"{self.gst_url}?{urllib.parse.urlencode(params)}"
         
-        try:
-            req = urllib.request.Request(
-                req_url,
-                headers={"User-Agent": "SolarSentinelAI/1.0 (GST Intelligence)"}
-            )
-            with urllib.request.urlopen(req, timeout=8) as response:
-                data = json.loads(response.read().decode("utf-8"))
-                if isinstance(data, list):
-                    parsed_gsts = self._parse_donki_gsts(data)
-                    self._cached_gsts = parsed_gsts
-                    return parsed_gsts
-        except Exception as e:
-            logger.debug(f"NASA DONKI GST endpoint offline: {e}")
+        data, err, latency_ms = http_client.get_json(req_url, timeout=4.0, max_retries=1)
+        if data and isinstance(data, list):
+            parsed_gsts = self._parse_donki_gsts(data)
+            self._cached_gsts = parsed_gsts
+            supabase_service.log_sync("NASA DONKI GST", "success", len(parsed_gsts), latency_ms=latency_ms)
+            return parsed_gsts
             
         if not self._cached_gsts:
             self._cached_gsts = self._generate_verified_gsts()

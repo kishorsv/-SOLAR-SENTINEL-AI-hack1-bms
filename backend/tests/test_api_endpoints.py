@@ -149,5 +149,65 @@ class TestAPIEndpoints(unittest.TestCase):
         self.assertIn("response", data)
         self.assertIn("M-Class", data["response"])
 
+    def test_liveness_and_readiness_probes(self):
+        from backend.app.main import liveness_probe, readiness_probe
+        live = liveness_probe()
+        self.assertEqual(live["status"], "alive")
+        ready = readiness_probe()
+        self.assertEqual(ready["status"], "ready")
+
+    def test_safe_diagnostics(self):
+        from backend.app.main import get_diagnostics
+        diag = get_diagnostics()
+        self.assertIn("configuration", diag)
+        self.assertIn("cache", diag)
+        self.assertIn("database", diag)
+        # Verify no secret values leaked
+        config_str = str(diag["configuration"])
+        self.assertNotIn("Bearer", config_str)
+        self.assertNotIn("eyJh", config_str)
+
+    def test_database_persistence_crud(self):
+        from backend.app.services.supabase_service import supabase_service
+        # Test inserting and reading sync logs
+        test_source = "Test_Persistence_Verification"
+        supabase_service.log_sync(test_source, "success", 123, latency_ms=12.5)
+        logs = supabase_service.get_sync_logs(limit=10)
+        self.assertTrue(any(l["source"] == test_source for l in logs))
+
+        # Test health status check
+        db_health = supabase_service.get_health_status()
+        self.assertEqual(db_health["status"], "healthy")
+        self.assertTrue(db_health["wal_mode_active"])
+
+    def test_rate_limiter_logic(self):
+        from backend.app.services.rate_limiter import SlidingWindowRateLimiter
+        test_limiter = SlidingWindowRateLimiter(requests_per_minute=5)
+        test_ip = "192.168.1.99"
+        for _ in range(5):
+            allowed, _ = test_limiter.is_allowed(test_ip, limit=5)
+            self.assertTrue(allowed)
+        # 6th request should be blocked
+        allowed, retry_after = test_limiter.is_allowed(test_ip, limit=5)
+        self.assertFalse(allowed)
+        self.assertGreaterEqual(retry_after, 1)
+
+    def test_shared_cache_deduplication(self):
+        from backend.app.services.cache_service import shared_cache
+        call_counter = [0]
+        def expensive_call():
+            call_counter[0] += 1
+            return {"result": 42}
+
+        # First call executes function
+        res1 = shared_cache.get_or_compute("test_key_dedup", expensive_call, ttl_seconds=10)
+        self.assertEqual(res1["result"], 42)
+        self.assertEqual(call_counter[0], 1)
+
+        # Subsequent call reads from cache without re-executing
+        res2 = shared_cache.get_or_compute("test_key_dedup", expensive_call, ttl_seconds=10)
+        self.assertEqual(res2["result"], 42)
+        self.assertEqual(call_counter[0], 1) # Still 1!
+
 if __name__ == "__main__":
     unittest.main()
